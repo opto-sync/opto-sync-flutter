@@ -56,8 +56,9 @@ jobs:
             printf 'error: build_number must be a positive integer\n' >&2
             exit 1
           }
-          python3 tool/check_android_release_contract.py
-          python3 -m unittest tool/test_android_release_contract.py
+          cargo fmt --manifest-path tool/android-release-contract/Cargo.toml -- --check
+          cargo test --manifest-path tool/android-release-contract/Cargo.toml
+          cargo run --quiet --manifest-path tool/android-release-contract/Cargo.toml
       - name: Install locked dependencies and test
         run: |
           flutter pub get --enforce-lockfile
@@ -129,31 +130,17 @@ jobs:
           dependencies_sha256="$(sha256sum pubspec.lock | awk '{print $1}')"
           printf '%s  %s\n' "$artifact_sha256" "$(basename "$bundle")" > "${bundle}.sha256"
           printf '%s  %s\n' "$symbols_sha256" 'opto-sync-obfuscation-symbols.tar.gz' > build/app/outputs/opto-sync-obfuscation-symbols.tar.gz.sha256
-          python3 - "$bundle" "$artifact_sha256" "$symbols_sha256" "$dependencies_sha256" "$expected_fingerprint" <<'PY'
-          import json
-          import os
-          import pathlib
-          import sys
-
-          bundle, artifact_sha, symbols_sha, dependencies_sha, fingerprint = sys.argv[1:]
-          evidence = {
-              "schemaVersion": 1,
-              "sourceSha": os.environ["GITHUB_SHA"],
-              "releaseVersion": os.environ["RELEASE_VERSION"],
-              "buildNumber": int(os.environ["BUILD_NUMBER"]),
-              "artifact": pathlib.Path(bundle).name,
-              "artifactSha256": artifact_sha,
-              "obfuscationSymbolsSha256": symbols_sha,
-              "pubspecLockSha256": dependencies_sha,
-              "certificateSha256": fingerprint,
-              "signatureVerified": True,
-              "sourceChecks": ["formal-lifecycle", "android-release-contract", "format", "analyze", "test"],
-          }
-          pathlib.Path(f"{bundle}.manifest.json").write_text(
-              json.dumps(evidence, indent=2, sort_keys=True) + "\n",
-              encoding="utf-8",
-          )
-          PY
+          jq -nS \
+            --arg sourceSha "$GITHUB_SHA" \
+            --arg releaseVersion "$RELEASE_VERSION" \
+            --argjson buildNumber "$BUILD_NUMBER" \
+            --arg artifact "$(basename "$bundle")" \
+            --arg artifactSha256 "$artifact_sha256" \
+            --arg obfuscationSymbolsSha256 "$symbols_sha256" \
+            --arg pubspecLockSha256 "$dependencies_sha256" \
+            --arg certificateSha256 "$expected_fingerprint" \
+            '{schemaVersion: 1, sourceSha: $sourceSha, releaseVersion: $releaseVersion, buildNumber: $buildNumber, artifact: $artifact, artifactSha256: $artifactSha256, obfuscationSymbolsSha256: $obfuscationSymbolsSha256, pubspecLockSha256: $pubspecLockSha256, certificateSha256: $certificateSha256, signatureVerified: true, sourceChecks: ["formal-lifecycle", "android-release-contract", "format", "analyze", "test"]}' \
+            > "${bundle}.manifest.json"
       - name: Upload signed beta evidence
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

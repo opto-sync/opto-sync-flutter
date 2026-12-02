@@ -37,8 +37,9 @@ jobs:
       - name: Resolve, format, analyze, and test
         run: |
           set -euo pipefail
-          python3 tool/check_android_release_contract.py
-          python3 -m unittest tool/test_android_release_contract.py
+          cargo fmt --manifest-path tool/android-release-contract/Cargo.toml -- --check
+          cargo test --manifest-path tool/android-release-contract/Cargo.toml
+          cargo run --quiet --manifest-path tool/android-release-contract/Cargo.toml
           flutter pub get --enforce-lockfile
           dart format --output=none --set-exit-if-changed lib test
           flutter analyze
