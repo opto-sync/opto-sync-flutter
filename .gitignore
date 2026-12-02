@@ -1,4 +1,5 @@
 /target
+/tool/android-release-contract/target/
 /node_modules
 /build
 /.dart_tool
@@ -13,6 +14,7 @@
 !.env.example
 *.sqlite
 Cargo.lock
+!tool/android-release-contract/Cargo.lock
 
 # Repository-local temporary data and authorized Git worktrees
 tmp
